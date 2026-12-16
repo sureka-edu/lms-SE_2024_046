@@ -6,10 +6,12 @@ import lms.ItemNotAvailableException;
 import lms.ItemNotBorrowedException;
 import lms.BorrowLimitExceededException;
 import lms.MemberNotFoundException;
-
+import lms.model.Book;
 import java.util.List;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.TreeMap;
+import java.util.stream.Collectors;
 
 public class Library {
     private final Repository<LibraryItem> items=new Repository<>(LibraryItem::getId);
@@ -61,4 +63,24 @@ public class Library {
         member.setBorrowedCount(member.getBorrowedCount() - 1);
         borrowedItems.remove(item);
     }
+    public List<LibraryItem> search(String text) {
+        String keyword = text.toLowerCase().trim();
+        return items.search(item ->item.getTitle().toLowerCase().contains(keyword)|| item.getId().toLowerCase().contains(keyword)
+                || (item instanceof Book && ((Book) item).getAuthor().toLowerCase().contains(keyword)));
+    }
+    public Map<String, Long> loansPerMember() {
+        return items.findAll()
+                .stream()
+                .filter(LibraryItem::isBorrowed)
+                .collect(Collectors.groupingBy(item -> item.getBorrower().getName(),TreeMap::new,Collectors.counting()
+                ));
+    }
+    public List<LibraryItem> availableItems(){
+        return items.findAll()
+                .stream()
+                .filter(item -> !item.isBorrowed())
+                .sorted((item1, item2)->item1.getTitle().compareToIgnoreCase(item2.getTitle()))
+                .collect(Collectors.toList());
+    }
+
 }
