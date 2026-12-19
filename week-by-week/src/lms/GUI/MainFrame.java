@@ -42,6 +42,19 @@ public class MainFrame extends JFrame{
         searchField=new JTextField(20);
         JButton searchButton=new JButton("Search");
         JButton reportButton=new JButton("Loan Report");
+        JButton borrowedBooksButton = new JButton("Borrowed Book Titles");
+        borrowedBooksButton.addActionListener(e->{
+            List<String> titles=controller.borrowedBookTitles();
+            String message;
+            if(titles.isEmpty()){
+                message="No borrowed books.";
+            }else{
+                message=String.join("\n",titles);
+            }
+            JOptionPane.showMessageDialog(
+                    this,message,"Borrowed Book Titles (Alphabetical Order)",JOptionPane.INFORMATION_MESSAGE
+            );
+        });
         searchButton.addActionListener(e->performSearch());
         searchField.addActionListener(e->performSearch());
         reportButton.addActionListener(e->showLoanReport());
@@ -49,6 +62,7 @@ public class MainFrame extends JFrame{
         topPanel.add(searchField);
         topPanel.add(searchButton);
         topPanel.add(reportButton);
+        topPanel.add(borrowedBooksButton);
         add(topPanel,BorderLayout.NORTH);
         add(mainPanel,BorderLayout.CENTER);
         statusBar=new JLabel("Library Management System");
