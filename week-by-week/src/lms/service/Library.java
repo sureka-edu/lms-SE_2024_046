@@ -35,6 +35,15 @@ public class Library {
     public boolean hasItem(String id) {
         return items.exists(id);
     }
+    public List<String> borrowedBookTitles(){
+    return items.findAll()
+            .stream()
+            .filter(item -> item instanceof Book)
+            .filter(LibraryItem::isBorrowed)
+            .map(LibraryItem::getTitle)
+            .sorted(String.CASE_INSENSITIVE_ORDER)
+            .collect(Collectors.toList());
+    }
     public Member findMember(String id) throws MemberNotFoundException {
         return members.findById(id).orElseThrow(()->new MemberNotFoundException("Member not found: "+id));
     }
