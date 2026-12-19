@@ -9,13 +9,13 @@ import lms.ItemNotAvailableException;
 import lms.ItemNotBorrowedException;
 import lms.BorrowLimitExceededException;
 import lms.MemberNotFoundException;
-
 import java.util.List;
+import java.util.Map;
 
-public class LibraryController{
-    private Library library;
+public class LibraryController {
+    private final Library library;
     public LibraryController(Library library){
-        this.library=library;
+        this.library = library;
     }
     public List<LibraryItem> getItems(){
         return library.getItems();
@@ -26,19 +26,43 @@ public class LibraryController{
     public void addMember(Member member){
         library.addMember(member);
     }
+    public List<LibraryItem> search(String text){
+        if(text == null || text.trim().isEmpty()){
+            return library.getItems();
+        }
+        return library.search(text);
+    }
+    public String loanReport(){
+        StringBuilder report = new StringBuilder();
+        report.append("Items currently on loan:\n");
+        Map<String, Long> loans=library.loansPerMember();
+        if (loans.isEmpty()){
+            report.append("No items are currently on loan.\n");
+        }else{
+            loans.forEach((name,count)->
+                    report.append(name)
+                            .append(": ")
+                            .append(count)
+                            .append("\n")
+            );
+        }
+        int availableCount = library.availableItems().size();
+        report.append("\nAvailable: ").append(availableCount);
+        return report.toString();
+    }
     public void addItem(String type,String id,String title,String detail){
         if(library.hasItem(id)){
             throw new IllegalArgumentException("Item ID already exists");
         }
         LibraryItem item;
-        switch(type){
+        switch (type){
             case "Book":
-                item =new Book(id,title,detail);
+                item=new Book(id,title,detail);
                 break;
             case "DVD":
                 try{
                     int duration=Integer.parseInt(detail);
-                    item =new DVD(id,title,duration);
+                    item=new DVD(id,title,duration);
                 }catch(NumberFormatException e){
                     throw new IllegalArgumentException("Duration must be a whole number");
                 }
@@ -46,62 +70,44 @@ public class LibraryController{
             case "Magazine":
                 try{
                     int issueNumber=Integer.parseInt(detail);
-                    item =new Magazine(id,title,issueNumber);
+                    item=new Magazine(id,title,issueNumber);
                 }catch(NumberFormatException e){
                     throw new IllegalArgumentException("Issue number must be a whole number");
                 }
                 break;
-
             default:
                 throw new IllegalArgumentException("Invalid item type");
         }
         library.addItem(item);
     }
-    public void borrow(String itemId,String memberId)
-            throws ItemNotAvailableException, MemberNotFoundException{
-        LibraryItem selectedItem =null;
-        Member selectedMember =null;
-
-        for(LibraryItem item :library.getItems()){
-            if(item.getId().equalsIgnoreCase(itemId)){
-                selectedItem=item;
-                break;
-            }
-        }
-
-        for(Member member : library.getMembers()){
-            if(member.getMemberId().equalsIgnoreCase(memberId)){
-                selectedMember =member;
-                break;
-            }
-        }
-        if(selectedItem==null){
+    public void borrow(String itemId, String memberId)throws ItemNotAvailableException, MemberNotFoundException{
+        LibraryItem selectedItem = library.search(itemId)
+                .stream()
+                .filter(item->item.getId().equalsIgnoreCase(itemId))
+                .findFirst()
+                .orElse(null);
+        if(selectedItem == null){
             throw new ItemNotAvailableException("Item not found");
         }
-        if(selectedMember==null){
-            throw new MemberNotFoundException("Member not found");
-        }
+        Member selectedMember = library.findMember(memberId);
         try{
-            library.borrowItem(selectedItem,selectedMember);
-        }catch (BorrowLimitExceededException e){
+            library.borrowItem(selectedItem, selectedMember);
+        }catch(BorrowLimitExceededException e){
             throw new ItemNotAvailableException(e.getMessage());
         }
     }
-    public void giveBack(String itemId)
-            throws ItemNotAvailableException{
-        LibraryItem selectedItem =null;
-        for(LibraryItem item :library.getItems()){
-            if(item.getId().equalsIgnoreCase(itemId)){
-                selectedItem=item;
-                break;
-            }
-        }
-        if(selectedItem==null){
+    public void giveBack(String itemId)throws ItemNotAvailableException{
+        LibraryItem selectedItem=library.search(itemId)
+                .stream()
+                .filter(item->item.getId().equalsIgnoreCase(itemId))
+                .findFirst()
+                .orElse(null);
+        if(selectedItem == null){
             throw new ItemNotAvailableException("Item not found");
         }
         try{
             library.returnItem(selectedItem);
-        }catch(ItemNotBorrowedException e){
+        }catch (ItemNotBorrowedException e){
             throw new ItemNotAvailableException(e.getMessage());
         }
     }
