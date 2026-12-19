@@ -6,6 +6,7 @@ import java.awt.*;
 import lms.service.LibraryController;
 import lms.model.LibraryItem;
 import lms.model.Book;
+import java.util.List;
 
 public class BooksPanel extends JPanel{
     private LibraryController controller;
@@ -37,21 +38,29 @@ public class BooksPanel extends JPanel{
         add(backButton,BorderLayout.SOUTH);
         refreshTable();
     }
-    public void refreshTable(){
-        tableModel.setRowCount(0);
-        for(LibraryItem item:controller.getItems()){
-            if(item instanceof Book){
-                Book book=(Book)item;
-                String status;
-                if(item.isBorrowed()){
-                    status="On loan: "+item.getBorrower().getName();
-                }else{
-                    status="Available";
-                }
-                tableModel.addRow(new Object[]{item.getId(),item.getTitle(),book.getAuthor(),status});
+public void refreshTable() {
+    refreshTable(controller.getItems());
+}
+public void refreshTable(List<LibraryItem> items){
+    tableModel.setRowCount(0);
+    for(LibraryItem item : items){
+        if(item instanceof Book){
+            Book book=(Book) item;
+            String status;
+            if(item.isBorrowed()){
+                status="On loan: "+item.getBorrower().getName();
+            }else{
+                status="Available";
             }
+            tableModel.addRow(new Object[]{
+                    item.getId(),
+                    item.getTitle(),
+                    book.getAuthor(),
+                    status
+            });
         }
     }
+}
     public String getSelectedItemId(){
         int selectedRow =booksTable.getSelectedRow();
         if(selectedRow == -1){
