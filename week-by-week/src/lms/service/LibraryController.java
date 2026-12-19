@@ -50,6 +50,9 @@ public class LibraryController {
         report.append("\nAvailable: ").append(availableCount);
         return report.toString();
     }
+    public List<String> borrowedBookTitles() {
+        return library.borrowedBookTitles();
+    }
     public void addItem(String type,String id,String title,String detail){
         if(library.hasItem(id)){
             throw new IllegalArgumentException("Item ID already exists");
