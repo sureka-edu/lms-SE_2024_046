@@ -4,19 +4,24 @@ import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.SQLException;
 import java.sql.Statement;
-
 import lms.exception.DataAccessException;
+
 public class Database{
     private static final String DEFAULT_URL = "jdbc:sqlite:lms.db";
-    public static Connection getConnection() throws SQLException {
-        String url = System.getProperty("lms.db.url", DEFAULT_URL);
+    public static Connection getConnection() throws SQLException{
+        String url=System.getProperty("lms.db.url", DEFAULT_URL);
+        try{
+            Class.forName("org.sqlite.JDBC");
+        }catch (ClassNotFoundException e){
+            throw new SQLException("SQLite JDBC driver not found", e);
+        }
         Connection connection = DriverManager.getConnection(url);
         try (Statement statement = connection.createStatement()){
             statement.execute("PRAGMA foreign_keys = ON");
         }
         return connection;
     }
-    public static void init() {
+    public static void init(){
         String createItemsTable = """
                 CREATE TABLE IF NOT EXISTS items(
                     id TEXT PRIMARY KEY,
@@ -33,7 +38,7 @@ public class Database{
                 )
                 """;
         String createLoansTable = """
-                CREATE TABLE IF NOT EXISTS loans (
+                CREATE TABLE IF NOT EXISTS loans(
                     item_id TEXT NOT NULL,
                     member_id TEXT NOT NULL,
                     borrowed_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -43,20 +48,18 @@ public class Database{
                     FOREIGN KEY (member_id) REFERENCES members(id)
                 )
                 """;
-        try (Connection connection = getConnection();
-             Statement statement = connection.createStatement()) {
+        try(Connection connection=getConnection();
+             Statement statement = connection.createStatement()){
             statement.execute(createItemsTable);
             statement.execute(createMembersTable);
             statement.execute(createLoansTable);
-
             statement.execute("""
                     CREATE UNIQUE INDEX IF NOT EXISTS
                     idx_one_open_loan_per_item
                     ON loans(item_id)
                     WHERE returned_at IS NULL
                     """);
-
-        } catch (SQLException e) {
+        }catch (SQLException e){
             throw new DataAccessException("Failed to initialize database", e);
         }
     }
