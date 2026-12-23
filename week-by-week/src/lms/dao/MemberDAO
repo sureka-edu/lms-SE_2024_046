@@ -1,0 +1,66 @@
+package lms.dao;
+
+import lms.exception.DataAccessException;
+import lms.model.Member;
+import lms.model.Student;
+import lms.model.Staff;
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.util.ArrayList;
+import java.util.List;
+
+public class MemberDAO {
+    public void insert(Member member){
+        String sql = """
+                INSERT INTO members (id, name, type)
+                VALUES (?, ?, ?)
+                """;
+        String type;
+        if(member instanceof Student){
+            type = "STUDENT";
+        }else if (member instanceof Staff){
+            type = "STAFF";
+        }else {
+            throw new IllegalArgumentException("Unknown member type");
+        }
+        try(Connection connection = Database.getConnection();
+             PreparedStatement statement = connection.prepareStatement(sql)){
+            statement.setString(1, member.getMemberId());
+            statement.setString(2, member.getName());
+            statement.setString(3, type);
+            statement.executeUpdate();
+        }catch (SQLException e) {
+            throw new DataAccessException("Failed to insert member", e);
+        }
+    }
+    public List<Member> findAll(){
+        List<Member> members = new ArrayList<>();
+        String sql = "SELECT id, name, type FROM members";
+        try (Connection connection = Database.getConnection();
+             PreparedStatement statement = connection.prepareStatement(sql);
+             ResultSet resultSet = statement.executeQuery()){
+            while (resultSet.next()) {
+                String id = resultSet.getString("id");
+                String name = resultSet.getString("name");
+                String type = resultSet.getString("type");
+                Member member;
+                switch(type){
+                    case "STUDENT":
+                        member = new Student(id, name);
+                        break;
+                    case "STAFF":
+                        member = new Staff(id, name);
+                        break;
+                    default:
+                        throw new SQLException("Unknown member type: " + type);
+                }
+                members.add(member);
+            }
+        }catch (SQLException e) {
+            throw new DataAccessException("Failed to retrieve members", e);
+        }
+        return members;
+    }
+}
