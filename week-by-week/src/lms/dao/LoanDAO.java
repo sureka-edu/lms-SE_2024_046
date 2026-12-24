@@ -88,8 +88,8 @@ public class LoanDAO{
                 ORDER BY loans.borrowed_at DESC
                 """;
         try(Connection connection = Database.getConnection();
-             PreparedStatement statement = connection.prepareStatement(sql);
-             ResultSet resultSet = statement.executeQuery()){
+            PreparedStatement statement = connection.prepareStatement(sql);
+            ResultSet resultSet = statement.executeQuery()){
             while (resultSet.next()){
                 history.add(new LoanHistory(
                         resultSet.getString("borrowed_at"),
@@ -102,5 +102,25 @@ public class LoanDAO{
             throw new DataAccessException("Failed to retrieve loan history",e);
         }
         return history;
+    }
+    public int countOverdue(int days){
+        String sql = """
+            SELECT COUNT(*)
+            FROM loans
+            WHERE returned_at IS NULL
+            AND borrowed_at < datetime('now', ?)
+            """;
+        try(Connection connection = Database.getConnection();
+             PreparedStatement statement = connection.prepareStatement(sql)){
+            statement.setString(1, "-" + days + " days");
+            try(ResultSet resultSet=statement.executeQuery()){
+                if (resultSet.next()){
+                    return resultSet.getInt(1);
+                }
+            }
+        }catch(SQLException e){
+            throw new DataAccessException("Failed to count overdue loans", e);
+        }
+        return 0;
     }
 }
