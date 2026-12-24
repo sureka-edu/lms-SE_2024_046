@@ -1,0 +1,34 @@
+package lms.service;
+
+public class OverdueChecker implements Runnable{
+    private final LibraryController controller;
+    private final long intervalMillis;
+    private final java.util.function.IntConsumer callback;
+    public OverdueChecker(LibraryController controller,long intervalMillis,java.util.function.IntConsumer callback){
+        this.controller = controller;
+        this.intervalMillis = intervalMillis;
+        this.callback = callback;
+    }
+    @Override
+    public void run(){
+        int loanDays = Integer.getInteger("lms.loan.days",14);
+        while(!Thread.currentThread().isInterrupted()){
+            try{
+                int overdueCount = controller.countOverdue(loanDays);
+                callback.accept(overdueCount);
+                Thread.sleep(intervalMillis);
+            }catch(InterruptedException e){
+                Thread.currentThread().interrupt();
+                break;
+            }catch(RuntimeException e){
+                e.printStackTrace();
+                try{
+                    Thread.sleep(intervalMillis);
+                }catch(InterruptedException interruptedException){
+                    Thread.currentThread().interrupt();
+                    break;
+                }
+            }
+        }
+    }
+}
