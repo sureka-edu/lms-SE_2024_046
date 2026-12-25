@@ -7,6 +7,8 @@ import java.util.List;
 import lms.service.LibraryController;
 import lms.model.LibraryItem;
 import lms.dao.LoanDAO;
+import lms.service.OverdueChecker;
+import lms.ImportWorker;
 
 public class MainFrame extends JFrame {
     private CardLayout cardLayout;
@@ -19,6 +21,8 @@ public class MainFrame extends JFrame {
     private JLabel statusBar;
     private AddItemPanel addItemPanel;
     private JTextField searchField;
+    private JButton importButton;
+    private JProgressBar importProgressBar;
     public MainFrame(LibraryController controller){
         this.controller = controller;
         setTitle("Library Management System");
@@ -47,9 +51,15 @@ public class MainFrame extends JFrame {
         JButton borrowedBooksButton = new JButton("Borrowed Book Titles");
         JButton newMemberButton = new JButton("New Member");
         JButton historyButton = new JButton("Loan History");
+        importButton = new JButton("Import Sample Books");
+        importProgressBar = new JProgressBar(0, 100);
+        importProgressBar.setStringPainted(true);
+        importProgressBar.setValue(0);
+        importButton.addActionListener(e -> startImport());
         searchButton.addActionListener(e -> performSearch());
         searchField.addActionListener(e -> performSearch());
         reportButton.addActionListener(e -> showLoanReport());
+
         borrowedBooksButton.addActionListener(e->{
             List<String> titles = controller.borrowedBookTitles();
             String message;
@@ -69,13 +79,45 @@ public class MainFrame extends JFrame {
         topPanel.add(borrowedBooksButton);
         topPanel.add(newMemberButton);
         topPanel.add(historyButton);
-        add(topPanel, BorderLayout.NORTH);
+        topPanel.add(importButton);
+        topPanel.add(importProgressBar);
+        JPanel northPanel = new JPanel();
+        northPanel.setLayout(new BorderLayout());
+        northPanel.add(topPanel, BorderLayout.NORTH);
+        JPanel importPanel = new JPanel(new FlowLayout(FlowLayout.LEFT));
+        importPanel.add(importButton);
+        importPanel.add(importProgressBar);
+        northPanel.add(importPanel, BorderLayout.SOUTH);
+        add(northPanel, BorderLayout.NORTH);
         add(mainPanel, BorderLayout.CENTER);
         statusBar = new JLabel("Library Management System");
         statusBar.setBorder(BorderFactory.createEtchedBorder());
         add(statusBar, BorderLayout.SOUTH);
         cardLayout.show(mainPanel, "Dashboard");
         setVisible(true);
+        startOverdueChecker();
+    }
+    private void startOverdueChecker() {
+        Thread overdueThread = new Thread(
+                new OverdueChecker(controller,30_000,count->SwingUtilities.invokeLater(()->statusBar.setText("Overdue (>14 days): "+count))), "overdue-checker"
+        );
+        overdueThread.setDaemon(true);
+        overdueThread.start();
+    }
+    private void startImport(){
+        importButton.setEnabled(false);
+        importProgressBar.setValue(0);
+        ImportWorker worker = new ImportWorker(controller,()->{
+            importButton.setEnabled(true);
+            refreshTables();
+            JOptionPane.showMessageDialog(this,"Sample book import completed.","Import Complete",JOptionPane.INFORMATION_MESSAGE);
+        });
+        worker.addPropertyChangeListener(event->{
+            if("progress".equals(event.getPropertyName())){
+                importProgressBar.setValue((Integer) event.getNewValue());
+            }
+        });
+        worker.execute();
     }
     private void performSearch() {
         String keyword = searchField.getText();
@@ -184,7 +226,7 @@ public class MainFrame extends JFrame {
         performSearch();
         membersPanel.refreshTable();
     }
-    public void updateStatus(String message){
+    public void updateStatus(String message) {
         statusBar.setText(message);
     }
 }
