@@ -1,0 +1,53 @@
+package lms;
+
+import lms.service.LibraryController;
+import javax.swing.SwingWorker;
+import java.util.List;
+
+public class ImportWorker extends SwingWorker<Integer, Integer> {
+    private final LibraryController controller;
+    private final Runnable onComplete;
+    public ImportWorker(LibraryController controller, Runnable onComplete) {
+        this.controller = controller;
+        this.onComplete = onComplete;
+    }
+    @Override
+    protected Integer doInBackground() throws Exception{
+        String[][] sampleBooks={
+                {"IMP-B01", "Java Programming", "James Gosling"},
+                {"IMP-B02", "Python Basics", "Guido van Rossum"},
+                {"IMP-B03", "Clean Code", "Robert Martin"},
+                {"IMP-B04", "Effective Java", "Joshua Bloch"},
+                {"IMP-B05", "Design Patterns", "Erich Gamma"},
+                {"IMP-B06", "Head First Java", "Kathy Sierra"},
+                {"IMP-B07", "C Programming", "Dennis Ritchie"},
+                {"IMP-B08", "Data Structures", "Mark Allen"},
+                {"IMP-B09", "Algorithms", "Thomas Cormen"},
+                {"IMP-B10", "Software Engineering", "Ian Sommerville"}
+        };
+        int imported = 0;
+        for (int i=0;i<sampleBooks.length;i++){
+            if(isCancelled()){
+                break;
+            }
+            String id = sampleBooks[i][0];
+            String title = sampleBooks[i][1];
+            String author = sampleBooks[i][2];
+            if (!controller.hasItem(id)) {
+                controller.addItem("Book", id, title, author);
+                imported++;
+            }
+            int progress = (i + 1) * 100 / sampleBooks.length;
+            setProgress(progress);
+            Thread.sleep(400);
+        }
+        return imported;
+    }
+    @Override
+    protected void process(List<Integer> progressValues) {
+    }
+    @Override
+    protected void done() {
+        onComplete.run();
+    }
+}
