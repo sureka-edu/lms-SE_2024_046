@@ -7,7 +7,6 @@ import lms.model.DVD;
 import lms.model.Magazine;
 import lms.model.Student;
 import lms.model.Staff;
-
 import lms.dao.ItemDAO;
 import lms.dao.MemberDAO;
 import lms.dao.LoanDAO;
@@ -18,24 +17,25 @@ import lms.MemberNotFoundException;
 import lms.exception.DataAccessException;
 import java.util.List;
 import java.util.Map;
-public class LibraryController {
+
+public class LibraryController{
     private final Library library;
     private final ItemDAO itemDAO;
     private final MemberDAO memberDAO;
     private final LoanDAO loanDAO;
-    public LibraryController(Library library, ItemDAO itemDAO, MemberDAO memberDAO, LoanDAO loanDAO) {
+    public LibraryController(Library library,ItemDAO itemDAO,MemberDAO memberDAO,LoanDAO loanDAO){
         this.library = library;
         this.itemDAO = itemDAO;
         this.memberDAO = memberDAO;
         this.loanDAO = loanDAO;
     }
-    public void loadFromDatabase() {
+    public synchronized void loadFromDatabase(){
         List<LibraryItem> items = itemDAO.findAll();
         for (LibraryItem item : items) {
             library.addItem(item);
         }
         List<Member> members = memberDAO.findAll();
-        for (Member member : members) {
+        for (Member member : members){
             library.addMember(member);
         }
         List<LoanDAO.OpenLoan> openLoans = loanDAO.findOpenLoans();
@@ -47,7 +47,7 @@ public class LibraryController {
             Member member;
             try{
                 member = library.findMember(loan.memberId());
-            }catch(MemberNotFoundException e){
+            }catch (MemberNotFoundException e) {
                 throw new IllegalStateException("Member not found while restoring loan: " + loan.memberId(), e);
             }
             try{
@@ -57,19 +57,22 @@ public class LibraryController {
             }
         }
     }
-    public List<LibraryItem> getItems() {
+    public List<LibraryItem> getItems(){
         return library.getItems();
+    }
+    public synchronized boolean hasItem(String id){
+        return library.hasItem(id);
     }
     public List<Member> getMembers() {
         return library.getMembers();
     }
-    public void addMember(Member member) {
+    public synchronized void addMember(Member member) {
         memberDAO.insert(member);
         library.addMember(member);
     }
-    public void addMember(String type, String id, String name) {
+    public synchronized void addMember(String type,String id,String name){
         Member member;
-        switch(type.toUpperCase()) {
+        switch(type.toUpperCase()){
             case "STUDENT":
                 member = new Student(id, name);
                 break;
@@ -82,19 +85,19 @@ public class LibraryController {
         addMember(member);
     }
     public List<LibraryItem> search(String text) {
-        if(text == null || text.trim().isEmpty()) {
+        if (text == null || text.trim().isEmpty()) {
             return library.getItems();
         }
         return library.search(text);
     }
-    public String loanReport(){
+    public String loanReport() {
         StringBuilder report = new StringBuilder();
         report.append("Items currently on loan:\n");
         Map<String, Long> loans = library.loansPerMember();
-        if(loans.isEmpty()){
+        if(loans.isEmpty()) {
             report.append("No items are currently on loan.\n");
         }else{
-            loans.forEach((name, count) ->
+            loans.forEach((name,count)->
                     report.append(name)
                             .append(": ")
                             .append(count)
@@ -108,8 +111,8 @@ public class LibraryController {
     public List<String> borrowedBookTitles() {
         return library.borrowedBookTitles();
     }
-    public void addItem(String type, String id,String title, String detail) {
-        if (library.hasItem(id)) {
+    public synchronized void addItem(String type, String id, String title, String detail) {
+        if(library.hasItem(id)){
             throw new IllegalArgumentException("Item ID already exists");
         }
         LibraryItem item;
@@ -129,13 +132,12 @@ public class LibraryController {
                 try{
                     int issueNumber = Integer.parseInt(detail);
                     item = new Magazine(id, title, issueNumber);
-                }catch(NumberFormatException e){
+                }catch(NumberFormatException e) {
                     throw new IllegalArgumentException("Issue number must be a whole number");
                 }
                 break;
             default:
-                throw new IllegalArgumentException(
-                        "Invalid item type");
+                throw new IllegalArgumentException("Invalid item type");
         }
         itemDAO.insert(item);
         library.addItem(item);
@@ -144,14 +146,16 @@ public class LibraryController {
         return library.getItems().stream()
                 .filter(item->item.getId().equalsIgnoreCase(itemId))
                 .findFirst()
-                .orElseThrow(()->new IllegalArgumentException("Item not found: " + itemId));
+                .orElseThrow(()->
+                        new IllegalArgumentException("Item not found: " + itemId));
     }
-    public void borrow(String itemId, String memberId)throws ItemNotAvailableException, MemberNotFoundException{
+    public synchronized void borrow(String itemId, String memberId)
+            throws ItemNotAvailableException, MemberNotFoundException {
         LibraryItem selectedItem = findItem(itemId);
         Member selectedMember = library.findMember(memberId);
         try{
             library.borrowItem(selectedItem, selectedMember);
-        }catch (BorrowLimitExceededException e) {
+        }catch(BorrowLimitExceededException e){
             throw new ItemNotAvailableException(e.getMessage());
         }
         try{
@@ -159,27 +163,26 @@ public class LibraryController {
         }catch(DataAccessException e){
             try{
                 library.returnItem(selectedItem);
-            }catch(ItemNotBorrowedException rollbackError) {
+            }catch(ItemNotBorrowedException rollbackError){
                 e.addSuppressed(rollbackError);
             }
             throw e;
         }
     }
-    public void giveBack(String itemId)throws ItemNotAvailableException{
+    public synchronized void giveBack(String itemId) throws ItemNotAvailableException {
         LibraryItem selectedItem = findItem(itemId);
         Member previousBorrower = selectedItem.getBorrower();
         try{
             library.returnItem(selectedItem);
-        }catch (ItemNotBorrowedException e) {
+        }catch(ItemNotBorrowedException e) {
             throw new ItemNotAvailableException(e.getMessage());
         }
         try{
             loanDAO.recordReturn(itemId);
-        }catch(DataAccessException e){
+        }catch(DataAccessException e) {
             try{
                 library.borrowItem(selectedItem, previousBorrower);
-            }catch (ItemNotAvailableException |
-                     BorrowLimitExceededException rollbackError) {
+            }catch(ItemNotAvailableException | BorrowLimitExceededException rollbackError) {
                 e.addSuppressed(rollbackError);
             }
             throw e;
@@ -187,5 +190,8 @@ public class LibraryController {
     }
     public List<LoanDAO.LoanHistory> loanHistory() {
         return loanDAO.history();
+    }
+    public int countOverdue(int days) {
+        return loanDAO.countOverdue(days);
     }
 }
