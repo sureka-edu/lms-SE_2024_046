@@ -60,6 +60,9 @@ public class LibraryController{
     public List<LibraryItem> getItems(){
         return library.getItems();
     }
+    public synchronized boolean hasItem(String id){
+        return library.hasItem(id);
+    }
     public List<Member> getMembers() {
         return library.getMembers();
     }
